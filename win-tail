@@ -1,0 +1,27 @@
+# Britive broker log viewer — sends log lines to a secure webhook
+# Press Ctrl+C to stop at any time
+
+$WebhookUrl = ""
+$LogFile    = "C:\Program Files (x86)\Britive Inc\Britive Broker\logs\britive-broker.log"
+
+function Send($text) {
+    Invoke-RestMethod -Uri $WebhookUrl -Method POST -Body $text -ContentType "text/plain" | Out-Null
+}
+
+# Send last 30 lines for context
+Send ((Get-Content $LogFile -Tail 30) -join "`n")
+Write-Host "Streaming log to webhook — press Ctrl+C to stop"
+
+$size = (Get-Item $LogFile).Length
+while ($true) {
+    Start-Sleep -Seconds 3
+    $newSize = (Get-Item $LogFile).Length
+    if ($newSize -gt $size) {
+        $stream = [IO.File]::Open($LogFile, "Open", "Read", "ReadWrite")
+        $stream.Seek($size, "Begin") | Out-Null
+        $text = ([IO.StreamReader]::new($stream)).ReadToEnd()
+        $stream.Close()
+        if ($text.Trim()) { Send $text.Trim() }
+        $size = $newSize
+    }
+}
